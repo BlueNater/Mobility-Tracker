@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobility · The Cut</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=DM+Mono:wght@400;500&display=swap');
+  :root{
+    --bg:#0a0a0b;
+    --panel:#131318;
+    --panel-2:#1b1b22;
+    --line:rgba(255,255,255,0.07);
+    --ink:#f2f0ea;
+    --muted:#84848e;
+    --acid:#c5f04a;
+    --acid-dim:#7e9a2e;
+    --blue:#3f8cff;
+    --good:#6fd35a;
+    --warn:#ff7849;
+    /* ===== Sunset (Final) palette — even warm→pink→dark-navy =====
+       Replaces the lime/acid accent throughout. Bars/large fills carry the
+       full fade ending on dark navy (#16235e); text gradients stop at a
+       legible bright blue (#4361ee) so no glyph dissolves into the dark end. */
+    --accent:#ff5e7e;          /* bright coral-pink — solid accent for small UI */
+    --accent-warm:#ff8a4c;     /* warm end, for tags / streak text */
+    --accent-dim:#9c3a5a;      /* dim border tone */
+    --accent-cool:#7f9cff;     /* legible cool tone for "done" confirmations */
+    --grad-bar:linear-gradient(90deg,#f9a826 0%,#ff5e5b 25%,#e84393 50%,#4361ee 75%,#16235e 100%);
+    --grad-text:linear-gradient(90deg,#ff8a4c 0%,#ff5e5b 33.33%,#e84393 66.66%,#4361ee 100%);
+    --grad-btn:linear-gradient(90deg,#ff8a4c 0%,#ff5e5b 50%,#e84393 100%);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',sans-serif;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(120% 80% at 100% 0%, rgba(255,120,73,.06), transparent 50%),
+               radial-gradient(100% 60% at 0% 100%, rgba(63,140,255,.06), transparent 50%);}
+  .wrap{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:22px 16px 120px;}
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;}
+  .logo{font-weight:800;font-size:24px;letter-spacing:-.02em;line-height:.9;}
+  .logo span{background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .date{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  /* banner */
+  .banner{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:12px;line-height:1.5;color:var(--muted);}
+  .banner b{color:var(--ink);font-weight:600;}
+  /* tabs */
+  .tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:20px;overflow-x:auto;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{flex:0 0 auto;border:none;background:transparent;color:var(--muted);font-family:inherit;font-weight:600;font-size:12.5px;padding:10px 13px;border-radius:10px;cursor:pointer;transition:.2s;white-space:nowrap;}
+  .tab.active{background:var(--panel-2);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,94,126,.4);}
+  .view{display:none;animation:rise .35s ease both;}
+  .view.active{display:block;}
+  @keyframes rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;}
+  .card-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+  /* HOME streak grid */
+  .streaks{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  .sc{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:13px 8px;text-align:center;}
+  .sc .n{font-family:'DM Mono',monospace;font-size:28px;font-weight:500;background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1;}
+  .sc .n.zero{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--muted);}
+  .sc .l{font-size:11px;color:var(--muted);margin-top:5px;}
+  .sc .flame{font-size:13px;}
+  /* bar chart */
+  .bars{display:flex;flex-direction:column;gap:11px;}
+  .brow{display:flex;align-items:center;gap:10px;}
+  .bname{flex:0 0 92px;font-size:12px;color:var(--ink);}
+  .btrack{flex:1;height:10px;background:var(--panel-2);border-radius:99px;overflow:hidden;}
+  .bfill{height:100%;border-radius:99px;background:var(--grad-bar);transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .bnum{flex:0 0 26px;text-align:right;font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);}
+  /* heatmap */
+  .week-label{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:7px;}
+  .week-label span{text-align:center;font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+  .gd{aspect-ratio:1;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;}
+  /* solid magenta fill (mid of the palette) with white text — guarantees the
+     day-number stays legible, unlike dark text over a dark-navy gradient end */
+  .gd.on{background:#e84393;border-color:#e84393;color:#fff;font-weight:700;box-shadow:0 0 8px rgba(232,67,147,.35);}
+  .gd.today{box-shadow:0 0 0 2px var(--blue);}
+  /* summary */
+  .sum{display:flex;gap:12px;}
+  .sumc{flex:1;background:var(--panel-2);border-radius:12px;padding:14px 10px;text-align:center;}
+  .sumc .n{font-size:26px;font-weight:800;letter-spacing:-.02em;}
+  .sumc .l{font-size:11px;color:var(--muted);margin-top:3px;}
+  /* targets */
+  .tgt{display:flex;flex-wrap:wrap;gap:7px;}
+  .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:99px;padding:6px 11px;font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;}
+  .chip b{color:var(--accent);font-weight:500;}
+  /* routine header */
+  .rhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;}
+  .rhead h2{font-size:20px;font-weight:800;letter-spacing:-.02em;}
+  .rstreak{font-family:'DM Mono',monospace;font-size:12px;color:var(--accent-warm);}
+  .rsub{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px;}
+  /* option toggle */
+  .opt{display:flex;gap:6px;margin-bottom:14px;}
+  .optb{flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:9px;font-family:inherit;font-weight:600;font-size:12.5px;cursor:pointer;transition:.2s;}
+  .optb.active{background:rgba(255,94,126,.12);color:var(--accent);border-color:var(--accent-dim);}
+  /* move row */
+  .move{background:var(--panel);border:1px solid var(--line);border-radius:13px;margin-bottom:9px;overflow:hidden;}
+  .move-top{display:flex;align-items:center;gap:12px;padding:14px 14px;cursor:pointer;}
+  .check{flex:0 0 24px;width:24px;height:24px;border-radius:7px;border:2px solid var(--line);background:var(--panel-2);display:flex;align-items:center;justify-content:center;transition:.18s;}
+  .move.done .check{background:var(--accent);border-color:var(--accent);}
+  .check svg{width:14px;height:14px;opacity:0;transition:.18s;}
+  .move.done .check svg{opacity:1;}
+  .move-name{flex:1;font-size:14.5px;font-weight:600;line-height:1.25;}
+  .move.done .move-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--accent-dim);}
+  .move-name .pri{font-family:'DM Mono',monospace;font-size:8.5px;color:var(--accent-warm);border:1px solid var(--accent-dim);border-radius:4px;padding:1px 4px;margin-left:6px;letter-spacing:.05em;vertical-align:middle;text-decoration:none;display:inline-block;}
+  .caret{flex:0 0 auto;color:var(--muted);font-size:13px;transition:transform .2s;}
+  .move.open .caret{transform:rotate(180deg);}
+  .move-body{max-height:0;overflow:hidden;transition:max-height .28s ease;}
+  .move.open .move-body{max-height:240px;}
+  .move-inner{padding:0 14px 14px 50px;}
+  .move-desc{font-size:12.5px;line-height:1.55;color:var(--muted);margin-bottom:10px;}
+  .yt{display:inline-flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:11px;color:var(--blue);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;transition:.18s;}
+  .yt:hover{border-color:var(--blue);}
+  .rfoot{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px;text-align:center;}
+  /* warm→pink gradient only (no dark-navy end) so the dark button text stays legible across the whole button */
+  .done-btn{width:100%;background:var(--grad-bar);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);border:none;border-radius:13px;font-family:inherit;font-weight:800;font-size:15px;padding:15px;margin-top:6px;cursor:pointer;transition:.2s;}
+  .done-btn.locked{background:var(--panel-2);color:var(--accent-cool);border:1px solid var(--line);}
+  .note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px;font-family:'DM Mono',monospace;}
+  .note b{color:var(--ink);font-weight:500;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">MOBILITY<br><span>THE CUT.</span></div>
+    <div class="date" id="dateLabel"></div>
+  </header>
+
+  <div class="banner">
+    <b>Drills assembled from trainer + chiro guidance.</b> Confirm form with them. This tracks; it doesn't replace their programming.
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div id="views"></div>
+</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const START = "2026-05-24"; // project anchor
+const yt = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+
+// each move: [name, description, youtube-search, priorityTag?]
+const ROUTINES = [
+  {
+    id:"morning", tab:"Morning", title:"Morning", sub:"in-bed · ~5 min", target:7,
+    moves:[
+      ["Ankle pumps & circles","Before you even sit up. Point and flex each foot 10×, then slow circles both directions. Wakes up the left ankle.",yt("ankle pumps and circles mobility")],
+      ["Knee-to-chest","Lying on your back, hug one knee in toward your chest, hold 20–30s, switch. Eases the low back.",yt("knee to chest stretch")],
+      ["Supine figure-4","Cross one ankle over the opposite knee, pull the bottom thigh in. Opens the glute/hip.",yt("supine figure 4 stretch")],
+      ["Lying spinal twist","Knees together, drop them to one side, look the other way. Gentle wring for the spine.",yt("lying spinal twist stretch")],
+      ["Cat-cow","On all fours (or seated on the bed): arch and round slowly with the breath. Chiro's pick.",yt("cat cow exercise"),"CHIRO"],
+    ]
+  },
+  {
+    id:"work", tab:"Work", title:"Work Mobility", sub:"~5 min · do 2–3×/day", target:5,
+    moves:[
+      ["Seated spinal twist","In the chair, hand on the opposite knee, rotate and look over your shoulder. Both sides.",yt("seated spinal twist office")],
+      ["Neck & shoulder rolls","Slow neck half-circles, then big shoulder rolls back. Undo the desk hunch.",yt("neck and shoulder rolls desk")],
+      ["Seated hip-flexor","Scoot to the edge, drop one knee back under you, tuck the pelvis. Opens tight flexors.",yt("seated hip flexor stretch")],
+      ["Glute squeeze","Sitting tall, squeeze both glutes hard 3–5s, release. 10 reps. Wakes a sleepy posterior chain.",yt("seated glute squeeze")],
+      ["Wrist flexor / extensor","Arm straight, pull fingers back, then down. Hold each 15s. Forearm + elbow care.",yt("wrist flexor extensor stretch")],
+      ["Seated forward fold","Feet flat, hinge and let your chest fall toward your thighs. Hamstrings + back.",yt("seated forward fold chair")],
+      ["Wall chest stretch","Standing: forearm on a wall/door frame, rotate away. Counters rounded shoulders.",yt("wall chest stretch doorway")],
+      ["Calf raises + ankle circles","Stand, rise onto toes 15×, then circle each ankle. Pairs with the ankle goal.",yt("standing calf raises ankle circles")],
+      ["Standing hip circles","Hands on hips, draw big slow circles with the pelvis. Loosens the hips.",yt("standing hip circles")],
+      ["Standing quad stretch","Grab a foot behind you, knees together, tuck the pelvis. Front-thigh release.",yt("standing quad stretch")],
+      ["Standing hamstring reach","Soft knees, hinge and reach toward the floor. Works the toe-touch goal.",yt("standing hamstring stretch")],
+    ]
+  },
+  {
+    id:"postleg", tab:"Post-Leg", title:"Post-Leg / Hike Recovery", sub:"~10–15 min", target:2,
+    moves:[
+      ["Knee-to-wall ankle drill","Toes a few inches from a wall, drive the knee past the toes without the heel lifting. Your #1 — left ankle sits at 15° dorsiflexion.",yt("knee to wall ankle mobility drill"),"PRIORITY"],
+      ["Kneeling hip-flexor / couch stretch","Back foot up on a couch/bench, tuck the pelvis. Right hip flexion is the limiter (39°).",yt("couch stretch hip flexor"),"PRIORITY"],
+      ["90/90 hip switches","Sit with both knees at 90°, rotate side to side keeping the chest tall. Hip internal/external range.",yt("90 90 hip switches")],
+      ["Standing quad stretch","Foot to glute, knees together, pelvis tucked. Front of the thigh.",yt("standing quad stretch")],
+      ["Hamstring stretch","Heel on a low surface, hinge at the hips with a flat back. Toe-touch progress.",yt("standing hamstring stretch flat back")],
+      ["Heel-elevated squat hold","Heels on a small plate/wedge, sink into a deep squat and hold. Ankle + hip together.",yt("heel elevated squat hold mobility")],
+    ]
+  },
+  {
+    id:"postupper", tab:"Post-Upper", title:"Post-Upper / Paddleboard Recovery", sub:"~10–15 min", target:1,
+    moves:[
+      ["Doorway pec stretch","Forearms on the frame, step through, let the chest open. Counters paddle/pressing tightness.",yt("doorway pec stretch")],
+      ["Behind-the-back towel stretch","Towel overhead, one hand up one hand down, gently walk them closer. Shoulder reach.",yt("behind the back towel shoulder stretch")],
+      ["Stick / broomstick pass-throughs","Wide grip on a stick, sweep it overhead and behind, narrow as you loosen. Direct barbell-rack prep.",yt("shoulder pass throughs broomstick"),"RACK"],
+      ["Kneeling-on-bench pole shoulder extension","Kneel, hands on a pole/rack at hip height behind you, sink down to open the shoulders. Trainer's move.",yt("kneeling shoulder extension stretch bench"),"TRAINER"],
+      ["Open-book thoracic rotations","On your side, knees bent, sweep the top arm open and follow with your eyes. Upper-back rotation.",yt("open book thoracic rotation")],
+      ["Lat stretch","Reach overhead and grab a rack/door, sit the hips back. Lengthens the lats for overhead room.",yt("lat stretch rack")],
+      ["Cross-body shoulder","Pull one arm across the chest with the other. Rear-shoulder release.",yt("cross body shoulder stretch")],
+      ["Wrist flexor / extensor","Pull the fingers back, then down, 15s each. Pressing + paddle wrists.",yt("wrist flexor extensor stretch")],
+    ]
+  },
+  {
+    id:"bedtime", tab:"Bedtime", title:"Bedtime", sub:"wind-down", target:7,
+    options:["Full · ~15 min","Express · ~5 min"],
+    optionMoves:[
+      [
+        ["Child's pose","Knees wide, hips back to heels, arms long. Let the back decompress.",yt("childs pose stretch")],
+        ["Supine spinal twist","On your back, drop bent knees to one side, breathe into it. Both sides.",yt("supine spinal twist")],
+        ["Legs-up-the-wall","Hips near the wall, legs straight up. Drains the legs, calms the system.",yt("legs up the wall pose")],
+        ["Happy baby / hip opener","On your back, grab the feet, knees toward the armpits, rock gently. Opens the hips.",yt("happy baby pose")],
+        ["Slow diaphragmatic breathing","2–3 min: inhale into the belly 4s, exhale 6s. Drops you toward sleep.",yt("diaphragmatic breathing for sleep")],
+      ],
+      [
+        ["Child's pose","Knees wide, hips to heels, arms long. One minute.",yt("childs pose stretch")],
+        ["Legs-up-the-wall","Legs straight up the wall, 2–3 min. Quick reset.",yt("legs up the wall pose")],
+        ["Slow breathing","Inhale 4s, exhale 6s, a few rounds. Lights-out cue.",yt("slow breathing for sleep")],
+      ],
+    ]
+  },
+  {
+    id:"full", tab:"Full", title:"Full Routine", sub:"the works", target:1,
+    options:["Full · ~25–30 min","Express · ~15 min"],
+    optionMoves:[
+      [
+        ["Warm-up: light movement","2–3 min easy — march, arm swings, gentle bounces to get warm.",yt("mobility warm up")],
+        ["Cat-cow","Spine: arch and round slowly with the breath. Chiro's pick.",yt("cat cow exercise"),"CHIRO"],
+        ["Thoracic rotations","On all fours, hand behind head, rotate the elbow up and open.",yt("thoracic rotation quadruped")],
+        ["Thread-the-needle","From all fours, reach one arm under and through. Upper-back unwind.",yt("thread the needle stretch")],
+        ["Spinal twists","Lying or seated rotation, both sides.",yt("spinal twist stretch")],
+        ["90/90 hip switches","Rotate between 90/90 positions, chest tall.",yt("90 90 hip switches")],
+        ["Kneeling hip-flexor / couch","Back foot elevated, pelvis tucked. Right-hip priority.",yt("couch stretch hip flexor")],
+        ["Supine figure-4","Ankle over knee, pull the thigh in. Glute/hip.",yt("supine figure 4 stretch")],
+        ["Knee-to-wall ankle drill","Knee past toes, heel down. Left-ankle priority.",yt("knee to wall ankle mobility drill"),"PRIORITY"],
+        ["Hamstring & calf stretch","Hinge for hamstrings, then drop a heel for the calf.",yt("hamstring calf stretch")],
+        ["Doorway pec stretch","Open the chest in the frame.",yt("doorway pec stretch")],
+        ["Stick pass-throughs","Sweep a stick overhead and behind. Rack prep.",yt("shoulder pass throughs broomstick"),"RACK"],
+        ["Behind-the-back stretch","Towel, one hand up one down, walk them closer.",yt("behind the back towel shoulder stretch")],
+        ["Lat stretch","Hips back, reach long overhead.",yt("lat stretch rack")],
+        ["Wrist flexor / extensor","Pull fingers back then down.",yt("wrist flexor extensor stretch")],
+        ["Cool-down: child's pose","Hips to heels, breathe.",yt("childs pose stretch")],
+        ["Cool-down: legs-up-the-wall","Legs up, settle.",yt("legs up the wall pose")],
+        ["Cool-down: breathing","Inhale 4s / exhale 6s.",yt("diaphragmatic breathing")],
+      ],
+      [
+        ["Cat-cow","Spine warm-up with the breath. Chiro's pick.",yt("cat cow exercise"),"CHIRO"],
+        ["Kneeling hip-flexor / couch","Right-hip priority, pelvis tucked.",yt("couch stretch hip flexor")],
+        ["90/90 hip switches","Chest tall, rotate the hips.",yt("90 90 hip switches")],
+        ["Knee-to-wall ankle drill","Left-ankle priority.",yt("knee to wall ankle mobility drill"),"PRIORITY"],
+        ["Stick pass-throughs","Shoulders for the rack.",yt("shoulder pass throughs broomstick"),"RACK"],
+        ["Doorway pec stretch","Open the chest.",yt("doorway pec stretch")],
+        ["Hamstring stretch","Flat-back hinge. Toe-touch goal.",yt("standing hamstring stretch flat back")],
+      ],
+    ]
+  },
+];
+
+/* ---------------- STATE (persist locally, fallback in-memory) ---------------- */
+const store = {
+  data:{},
+  load(){
+    try{ const r=localStorage.getItem("mob:v1"); if(r) this.data=JSON.parse(r); }catch(e){}
+  },
+  save(){
+    try{ localStorage.setItem("mob:v1", JSON.stringify(this.data)); }catch(e){}
+  },
+  // log[routineId] = [ "YYYY-MM-DD", ... ]  (days the routine was completed)
+  doneDays(id){ return this.data[id] || []; },
+  markDone(id, day){
+    const a=this.doneDays(id);
+    if(!a.includes(day)){ a.push(day); a.sort(); this.data[id]=a; this.save(); }
+  },
+  unmark(id, day){
+    if(this.data[id]) this.data[id]=this.data[id].filter(d=>d!==day);
+    this.save();
+  }
+};
+store.load();
+
+/* ---------------- HELPERS ---------------- */
+const now = new Date();
+const dstr = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today = dstr(now);
+document.getElementById("dateLabel").textContent =
+  now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}).toUpperCase();
+
+// Per-routine weekly targets, derived from each routine's `target` field.
+const TARGETS = Object.fromEntries(ROUTINES.map(r=>[r.id, r.target]));
+const targetFor = id => TARGETS[id] || 7;
+
+// Monday-anchored start (Date, midnight) of the week containing d.
+function weekStartOf(d){
+  const x=new Date(d);
+  const dow=(x.getDay()+6)%7;           // 0 = Monday
+  x.setHours(0,0,0,0);
+  x.setDate(x.getDate()-dow);
+  return x;
+}
+// Completions of routine `id` within the Mon–Sun week beginning at Date `weekStart`.
+function countInWeek(id, weekStart){
+  const s=dstr(weekStart);
+  const endDate=new Date(weekStart); endDate.setDate(endDate.getDate()+7);
+  const e=dstr(endDate);
+  return store.doneDays(id).filter(d=> d>=s && d<e).length;   // [s, e)
+}
+
+/*
+  Streak = consecutive WEEKS in which the routine met its weekly target.
+
+  SIMPLIFICATION: the app doesn't model which specific weekday each routine is
+  scheduled for, so we can't count "consecutive due-days." Instead a streak counts
+  consecutive weeks where the routine's weekly target was hit. The practical effect
+  the user asked for still holds: missing a day the routine wasn't scheduled for can
+  never break the streak, because only the weekly total matters. Hitting MORE than
+  the target (e.g. Full done twice when target is 1) still just counts as a met week
+  — going over target is always treated as success, never as an error.
+
+  The in-progress current week never breaks a streak: it only extends it once the
+  target is hit; until then it's simply skipped so an unfinished week doesn't reset.
+*/
+function streakFor(id){
+  const target=targetFor(id);
+  const startWeek=weekStartOf(new Date(START));
+  let s=0;
+  let wk=weekStartOf(now);
+  // Current (possibly unfinished) week: count it only if already met; never break on it.
+  if(countInWeek(id, wk) >= target) s++;
+  wk.setDate(wk.getDate()-7);
+  // Prior, completed weeks: each must meet target or the streak ends.
+  while(wk >= startWeek){
+    if(countInWeek(id, wk) >= target){ s++; wk.setDate(wk.getDate()-7); }
+    else break;
+  }
+  return s;
+}
+
+/* ---------------- BUILD TABS ---------------- */
+const tabsEl=document.getElementById("tabs");
+const viewsEl=document.getElementById("views");
+const TAB_DEFS=[{id:"home",tab:"Home"}, ...ROUTINES];
+TAB_DEFS.forEach((t,i)=>{
+  const b=document.createElement("button");
+  b.className="tab"+(i===0?" active":""); b.textContent=t.tab; b.dataset.v=t.id;
+  b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("v-"+t.id).classList.add("active");
+    if(t.id==="home") renderHome();
+  };
+  tabsEl.appendChild(b);
+});
+
+/* ---------------- HOME VIEW ---------------- */
+const homeView=document.createElement("section");
+homeView.className="view active"; homeView.id="v-home";
+homeView.innerHTML=`
+  <div class="card">
+    <div class="card-label">Per-Routine Streaks</div>
+    <div class="streaks" id="streakGrid"></div>
+  </div>
+  <div class="card">
+    <div class="card-label">This Week · Hit vs Skipped</div>
+    <div class="bars" id="barChart"></div>
+  </div>
+  <div class="card">
+    <div class="card-label">Last 4 Weeks · Any Mobility</div>
+    <div class="week-label"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div class="grid" id="heat"></div>
+  </div>
+  <div class="card">
+    <div class="card-label">This Week</div>
+    <div class="sum">
+      <div class="sumc"><div class="n acid" id="sumSessions" style="color:var(--accent)">0</div><div class="l">sessions</div></div>
+      <div class="sumc"><div class="n" id="sumAvg" style="color:var(--blue)">0</div><div class="l">avg streak</div></div>
+      <div class="sumc"><div class="n" id="sumDays" style="color:var(--ink)">0</div><div class="l">days active</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">What This Is Fixing · Demotu 4/15 scan</div>
+    <div class="tgt">
+      <span class="chip">left ankle <b>15°</b> dorsiflex</span>
+      <span class="chip">right hip <b>39°</b> flexion</span>
+      <span class="chip">symmetry <b>29</b></span>
+      <span class="chip">touch toes</span>
+      <span class="chip">shoulders to rack</span>
+      <span class="chip">loosen full-body</span>
+    </div>
+    <div class="note">Targets are reference, not a grade. The drills chip away at these — re-scan with your trainer to see movement.</div>
+  </div>
+`;
+viewsEl.appendChild(homeView);
+
+function lastNDays(n){
+  const out=[]; const d=new Date(now);
+  for(let i=0;i<n;i++){ out.push(dstr(d)); d.setDate(d.getDate()-1); }
+  return out;
+}
+function renderHome(){
+  // streaks
+  const sg=document.getElementById("streakGrid"); sg.innerHTML="";
+  ROUTINES.forEach(r=>{
+    const s=streakFor(r.id);
+    const c=document.createElement("div"); c.className="sc";
+    c.innerHTML=`<div class="n ${s?'':'zero'}">${s}</div><div class="l">${s?'<span class="flame">🔥</span> ':''}${r.title.split(" ")[0]}</div>`;
+    sg.appendChild(c);
+  });
+  // bar chart — count this-week sessions per routine (Mon-anchored week)
+  const wk=lastNDays(7);
+  const bc=document.getElementById("barChart"); bc.innerHTML="";
+  ROUTINES.forEach(r=>{
+    const target=targetFor(r.id);
+    const hit=store.doneDays(r.id).filter(d=>wk.includes(d)).length;
+    // Fill is proportional to THIS routine's target, capped at 100% so going over
+    // target reads as a full (success) bar rather than an over-limit overflow.
+    const pct=Math.min(100,(hit/target)*100);
+    const row=document.createElement("div"); row.className="brow";
+    row.innerHTML=`<div class="bname">${r.title.split(" /")[0]}</div>
+      <div class="btrack"><div class="bfill" style="width:${pct}%"></div></div>
+      <div class="bnum">${hit}/${target}</div>`;
+    bc.appendChild(row);
+  });
+  // heatmap — any routine that day
+  const allDays=new Set();
+  ROUTINES.forEach(r=>store.doneDays(r.id).forEach(d=>allDays.add(d)));
+  const heat=document.getElementById("heat"); heat.innerHTML="";
+  const start=new Date(now); const dow=(start.getDay()+6)%7;
+  start.setDate(start.getDate()-dow-21);
+  for(let i=0;i<28;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const key=dstr(d);
+    const cell=document.createElement("div"); cell.className="gd";
+    cell.textContent=d.getDate();
+    if(allDays.has(key)) cell.classList.add("on");
+    if(key===today) cell.classList.add("today");
+    heat.appendChild(cell);
+  }
+  // summary
+  const sessions=ROUTINES.reduce((a,r)=>a+store.doneDays(r.id).filter(d=>wk.includes(d)).length,0);
+  const avg=Math.round(ROUTINES.reduce((a,r)=>a+streakFor(r.id),0)/ROUTINES.length*10)/10;
+  const daysActive=new Set([...allDays].filter(d=>wk.includes(d))).size;
+  document.getElementById("sumSessions").textContent=sessions;
+  document.getElementById("sumAvg").textContent=avg;
+  document.getElementById("sumDays").textContent=daysActive;
+}
+
+/* ---------------- ROUTINE VIEWS ---------------- */
+const CHECK_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="#101200" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+function moveRow(m){
+  const tag=m[3]?`<span class="pri">${m[3]}</span>`:"";
+  const el=document.createElement("div"); el.className="move";
+  el.innerHTML=`
+    <div class="move-top">
+      <div class="check">${CHECK_SVG}</div>
+      <div class="move-name">${m[0]}${tag}</div>
+      <div class="caret">▾</div>
+    </div>
+    <div class="move-body"><div class="move-inner">
+      <div class="move-desc">${m[1]}</div>
+      <a class="yt" href="${m[2]}" target="_blank" rel="noopener">▶ watch on YouTube</a>
+    </div></div>`;
+  const check=el.querySelector(".check");
+  const top=el.querySelector(".move-top");
+  // expand on row tap (but not when hitting the checkbox)
+  top.onclick=(e)=>{ if(e.target.closest(".check"))return; el.classList.toggle("open"); };
+  check.onclick=(e)=>{ e.stopPropagation(); el.classList.toggle("done"); };
+  return el;
+}
+
+ROUTINES.forEach(r=>{
+  const v=document.createElement("section"); v.className="view"; v.id="v-"+r.id;
+  const head=document.createElement("div");
+  head.innerHTML=`<div class="rhead"><h2>${r.title}</h2><div class="rstreak" id="rs-${r.id}"></div></div>
+                  <div class="rsub">${r.sub}</div>`;
+  v.appendChild(head);
+
+  const listWrap=document.createElement("div");
+
+  if(r.options){
+    // option toggle (Bedtime / Full)
+    const opt=document.createElement("div"); opt.className="opt";
+    r.options.forEach((label,oi)=>{
+      const b=document.createElement("button"); b.className="optb"+(oi===0?" active":""); b.textContent=label;
+      b.onclick=()=>{
+        opt.querySelectorAll(".optb").forEach(x=>x.classList.remove("active"));
+        b.classList.add("active");
+        renderList(r.optionMoves[oi]);
+      };
+      opt.appendChild(b);
+    });
+    v.appendChild(opt);
+    v.appendChild(listWrap);
+    function renderList(moves){
+      listWrap.innerHTML="";
+      moves.forEach(m=>listWrap.appendChild(moveRow(m)));
+    }
+    renderList(r.optionMoves[0]);
+  } else {
+    v.appendChild(listWrap);
+    r.moves.forEach(m=>listWrap.appendChild(moveRow(m)));
+  }
+
+  // done button + streak footer
+  const btn=document.createElement("button"); btn.className="done-btn";
+  const setBtn=()=>{
+    const done=store.doneDays(r.id).includes(today);
+    btn.textContent = done ? "✓ Done today" : "Mark "+r.title.split(" ")[0]+" done";
+    btn.classList.toggle("locked",done);
+    document.getElementById("rs-"+r.id).textContent="🔥 "+streakFor(r.id)+" wk"+(streakFor(r.id)===1?"":"s");
+  };
+  btn.onclick=()=>{
+    if(store.doneDays(r.id).includes(today)) store.unmark(r.id,today);
+    else store.markDone(r.id,today);
+    setBtn();
+  };
+  v.appendChild(btn);
+  const foot=document.createElement("div"); foot.className="rfoot";
+  foot.textContent="The checkbox is the record — tap when you've actually done it.";
+  v.appendChild(foot);
+  viewsEl.appendChild(v);
+  setBtn();
+});
+
+renderHome();
+</script>
+</body>
+</html>
